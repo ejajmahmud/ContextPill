@@ -6,10 +6,13 @@ import re
 from .models import ContextPill, Message
 
 
-EXPORT_LINE = re.compile(
+DATE_TIME = (
     r"^\[?(?P<date>\d{1,2}[/-]\d{1,2}[/-]\d{2,4})[, ]+"
-    r"(?P<time>\d{1,2}:\d{2}(?:\s?[APap][Mm])?)\]?\s*[-–]\s*"
-    r"(?P<sender>[^:]{1,120}):\s?(?P<text>.*)$"
+    r"(?P<time>\d{1,2}:\d{2}(?:\s?[APap][Mm])?)"
+)
+NOTICE_STAMP = re.compile(DATE_TIME + r"(?:\]?\s*[-–]|\])\s*")
+EXPORT_LINE = re.compile(
+    DATE_TIME + r"\]?\s*[-–]\s*(?P<sender>[^:]{1,120}):\s?(?P<text>.*)$"
 )
 COMPACT_LINE = re.compile(
     r"^\[?(?P<time>\d{1,2}:\d{2}(?:\s?[APap][Mm])?)\]?\s+"
@@ -29,6 +32,22 @@ def _normalize_timestamp(date: str | None, time: str) -> str:
     return raw
 
 
+def _system_notice(line: str) -> Message | None:
+    """Keep the two recognized English notices available for review."""
+    stamp = NOTICE_STAMP.match(line)
+    text = (line[stamp.end():] if stamp else line).lstrip("\u200e\u200f").strip()
+    if text != "Messages and calls are end-to-end encrypted.":
+        # A continuation like "I added the logo" is ordinary message text.
+        actor, added, member = text.partition(" added ")
+        if not added or actor in {"I", "We"} or len(actor) > 120 or len(member) > 120:
+            return None
+        if not all(word.isalpha() and word.istitle() for word in actor.split() + member.split()):
+            return None
+
+    timestamp = _normalize_timestamp(stamp["date"], stamp["time"]) if stamp else ""
+    return Message("System", timestamp, text, source="system", included=False, confidence=0.8)
+
+
 def parse_chat_text(text: str, conversation: str = "Imported conversation") -> ContextPill:
     """Parse WhatsApp exports and a simple `[time] Sender: message` format."""
     messages: list[Message] = []
@@ -46,6 +65,9 @@ def parse_chat_text(text: str, conversation: str = "Imported conversation") -> C
                 confidence=0.98,
             )
             messages.append(current)
+        elif notice := _system_notice(line):
+            messages.append(notice)
+            current = None
         elif current and line:
             current.text += "\n" + line
         elif line:
