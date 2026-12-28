@@ -8,6 +8,12 @@ import hashlib
 import json
 
 
+def local_timezone() -> str:
+    """Return the local system timezone label at creation/export time."""
+    local = datetime.now().astimezone()
+    return local.tzname() or str(local.tzinfo)
+
+
 @dataclass(slots=True)
 class Attachment:
     path: str
@@ -44,7 +50,7 @@ class ContextPill:
     messages: list[Message] = field(default_factory=list)
     project: str = ""
     created_at: str = field(default_factory=lambda: datetime.now().astimezone().isoformat(timespec="seconds"))
-    timezone: str = "Asia/Dhaka"
+    timezone: str = field(default_factory=local_timezone)
     notes: str = ""
     source_app: str = "WhatsApp Desktop"
 

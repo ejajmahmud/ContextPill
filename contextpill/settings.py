@@ -16,6 +16,7 @@ DEFAULTS = {
     "run_in_background": True,
     "start_with_windows": False,
     "show_right_click_action": True,
+    "timezone_override": "",
 }
 
 
@@ -24,6 +25,11 @@ def load_settings() -> dict:
         return {**DEFAULTS, **json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))}
     except (OSError, ValueError, TypeError):
         return dict(DEFAULTS)
+
+
+def timezone_override(settings: dict) -> str:
+    value = settings.get("timezone_override", "")
+    return value.strip() if isinstance(value, str) else ""
 
 
 def save_settings(settings: dict) -> None:

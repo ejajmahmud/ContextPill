@@ -108,6 +108,8 @@ When the current WhatsApp build does not expose full message metadata through Wi
 
 ## Output Package
 
+The export timezone label defaults to the computer’s local timezone. To supply a different label, enter it in **Settings → Export timezone label**; clear it to use the system default again. This changes metadata only, not message timestamps.
+
 Each export creates a self-contained folder containing:
 
 - A formatted `.docx` transcript with a metadata table and embedded images

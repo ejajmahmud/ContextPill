@@ -11,9 +11,9 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from .capture import CaptureError, WhatsAppAccessibilityCapture
 from .exporters import export_package
-from .models import Attachment, ContextPill, Message
+from .models import Attachment, ContextPill, Message, local_timezone
 from .parser import parse_chat_text
-from .settings import load_settings, save_settings, set_start_with_windows
+from .settings import load_settings, save_settings, set_start_with_windows, timezone_override
 
 
 APP_BG = "#f4f7f6"
@@ -114,6 +114,7 @@ class ContextPillApp(tk.Tk):
     def _sync_details(self):
         self.pill.title = self.title_var.get().strip() or "Context pill"
         self.pill.project = self.project_var.get().strip()
+        self.pill.timezone = timezone_override(self.settings) or local_timezone()
 
     def _refresh(self):
         self.tree.delete(*self.tree.get_children())
@@ -297,19 +298,23 @@ class ContextPillApp(tk.Tk):
     def open_settings(self):
         dialog = tk.Toplevel(self)
         dialog.title("ContextPill settings")
-        dialog.geometry("480x285")
+        dialog.geometry("480x365")
         dialog.transient(self)
         dialog.grab_set()
         background = tk.BooleanVar(value=self.settings.get("run_in_background", True))
         startup = tk.BooleanVar(value=self.settings.get("start_with_windows", False))
         overlay = tk.BooleanVar(value=self.settings.get("show_right_click_action", True))
+        timezone = tk.StringVar(value=timezone_override(self.settings))
         ttk.Label(dialog, text="Integration", font=("Segoe UI Semibold", 15)).pack(anchor="w", padx=20, pady=(18, 10))
         ttk.Checkbutton(dialog, text="Keep running in the notification area when closed", variable=background).pack(anchor="w", padx=20, pady=6)
         ttk.Checkbutton(dialog, text="Start ContextPill with Windows", variable=startup).pack(anchor="w", padx=20, pady=6)
         ttk.Checkbutton(dialog, text="Show Make context pill beside WhatsApp right-clicks", variable=overlay).pack(anchor="w", padx=20, pady=6)
+        ttk.Label(dialog, text="Export timezone label (blank = system local)").pack(anchor="w", padx=20, pady=(10, 2))
+        ttk.Entry(dialog, textvariable=timezone).pack(fill="x", padx=20, pady=(0, 3))
+        ttk.Label(dialog, text="Label only; message timestamps are not converted.", foreground="#65716d").pack(anchor="w", padx=20)
         ttk.Label(dialog, text="Message content stays on this computer.", foreground="#65716d").pack(anchor="w", padx=20, pady=8)
         def save():
-            self.settings.update(run_in_background=background.get(), start_with_windows=startup.get(), show_right_click_action=overlay.get())
+            self.settings.update(run_in_background=background.get(), start_with_windows=startup.get(), show_right_click_action=overlay.get(), timezone_override=timezone.get().strip())
             try:
                 set_start_with_windows(startup.get())
                 save_settings(self.settings)
