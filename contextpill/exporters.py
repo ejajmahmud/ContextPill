@@ -125,13 +125,51 @@ def export_docx(pill: ContextPill, path: Path) -> None:
     document.save(path)
 
 
-def export_markdown(pill: ContextPill, path: Path, assets_dir: Path) -> None:
+# Keep the guidance as editable Markdown rather than guessing requirements from
+# the conversation. The source messages and their attachments are preserved.
+_MARKDOWN_SECTIONS = {
+    "Raw transcript": ("## Source transcript", ""),
+    "Bug report": (
+        "## Reproduction notes", "", "*(Add steps and environment from the source transcript.)*", "",
+        "## Expected behavior", "", "*(Describe the expected result.)*", "",
+        "## Actual behavior", "", "*(Describe the observed result.)*", "",
+        "## Source transcript", "",
+    ),
+    "Feature spec / amendments": (
+        "## Requested changes", "",
+        "Review each included message as a potential change. Edit the checklist before implementation.", "",
+    ),
+    "Design QA": (
+        "## Design QA", "",
+        "Review the visual feedback below against each attached reference. Add acceptance criteria as needed.", "",
+        "## Visual feedback and references", "",
+    ),
+}
+MARKDOWN_TEMPLATES = tuple(_MARKDOWN_SECTIONS)
+
+
+def _markdown_sections(markdown_template: str) -> tuple[str, ...]:
+    try:
+        return _MARKDOWN_SECTIONS[markdown_template]
+    except KeyError:
+        raise ValueError(f"Unknown Markdown template: {markdown_template}") from None
+
+
+def export_markdown(pill: ContextPill, path: Path, assets_dir: Path, *,
+                    markdown_template: str = "Raw transcript") -> None:
     lines = [f"# {pill.title}", "", f"- **Project:** {pill.project or '—'}",
              f"- **Conversation:** {pill.conversation}", f"- **Generated:** {pill.created_at}",
-             f"- **Timezone:** {pill.timezone}", "", "## Source transcript", ""]
+             f"- **Timezone:** {pill.timezone}", ""]
+    lines.extend(_markdown_sections(markdown_template))
     assets_dir.mkdir(parents=True, exist_ok=True)
     for index, message in enumerate(pill.included_messages(), 1):
-        lines.extend([f"### {message.sender} — {_format_time(message.timestamp)}", "", message.text or "*(attachment)*", ""])
+        lines.extend([f"### {message.sender} — {_format_time(message.timestamp)}", ""])
+        text = message.text or "*(attachment)*"
+        if markdown_template == "Feature spec / amendments":
+            # Keep the original wording under its sender and timestamp; the
+            # user decides whether each unchecked item is a requirement.
+            text = "- [ ] " + text.replace("\n", "\n  ")
+        lines.extend([text, ""])
         for attachment_index, attachment in enumerate(message.attachments, 1):
             source = Path(attachment.path)
             if source.is_file():
@@ -148,12 +186,14 @@ def export_markdown(pill: ContextPill, path: Path, assets_dir: Path) -> None:
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
-def export_package(pill: ContextPill, directory: Path) -> Path:
+def export_package(pill: ContextPill, directory: Path, *,
+                   markdown_template: str = "Raw transcript") -> Path:
+    _markdown_sections(markdown_template)  # Reject invalid choices before writing files.
     package = directory / safe_name(pill.title)
     package.mkdir(parents=True, exist_ok=True)
     stem = safe_name(pill.title)
     export_docx(pill, package / f"{stem}.docx")
-    export_markdown(pill, package / f"{stem}.md", package / "assets")
+    export_markdown(pill, package / f"{stem}.md", package / "assets", markdown_template=markdown_template)
     (package / f"{stem}.json").write_text(pill.to_json(), encoding="utf-8")
     manifest = {
         "messages": len(pill.included_messages()),

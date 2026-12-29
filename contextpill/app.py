@@ -10,7 +10,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from .capture import CaptureError, WhatsAppAccessibilityCapture
-from .exporters import export_package
+from .exporters import MARKDOWN_TEMPLATES, export_package
 from .models import Attachment, ContextPill, Message
 from .parser import parse_chat_text
 from .settings import load_settings, save_settings, set_start_with_windows
@@ -81,6 +81,10 @@ class ContextPillApp(tk.Tk):
         self.project_var = tk.StringVar()
         ttk.Entry(details, textvariable=self.title_var).grid(row=1, column=0, columnspan=2, sticky="ew", pady=(3, 0))
         ttk.Entry(details, textvariable=self.project_var).grid(row=1, column=2, columnspan=2, sticky="ew", padx=(16, 0), pady=(3, 0))
+        ttk.Label(details, text="Markdown template").grid(row=2, column=0, sticky="w", pady=(8, 0))
+        self.markdown_template_var = tk.StringVar(value=MARKDOWN_TEMPLATES[0])
+        ttk.Combobox(details, textvariable=self.markdown_template_var, values=MARKDOWN_TEMPLATES,
+                     state="readonly", width=26).grid(row=2, column=1, sticky="w", padx=(8, 0), pady=(8, 0))
         details.columnconfigure(1, weight=1)
         details.columnconfigure(3, weight=1)
 
@@ -444,7 +448,7 @@ class ContextPillApp(tk.Tk):
         if not directory:
             return
         try:
-            package = export_package(self.pill, Path(directory))
+            package = export_package(self.pill, Path(directory), markdown_template=self.markdown_template_var.get())
         except Exception as exc:
             messagebox.showerror("Export failed", f"The package could not be created:\n\n{exc}")
             return

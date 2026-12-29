@@ -94,7 +94,14 @@ python run_contextpill.py
 2. Right-click the oldest required message and choose the adjacent **Make context pill** action.
 3. ContextPill scrolls from that message to the latest rendered message and deduplicates the range.
 4. Review, edit, exclude messages, or attach images.
-5. Click **Export package**.
+5. Choose a **Markdown template** in the Document section, then click **Export package**.
+
+The default **Raw transcript** keeps the original format. Choose **Bug report**
+for editable reproduction, expected and actual result sections; **Feature spec / amendments**
+for a review checklist using the source messages; or **Design QA** for visual
+feedback grouped with its message attachments. The presets preserve the included
+messages and notes without inferring requirements. The selection only changes
+the Markdown file, not the DOCX or JSON.
 
 ### Import / Paste Fallback
 
